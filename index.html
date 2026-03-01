@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reward Spinner</title>
+    <style>
+        /* CSS Reset & Variables */
+        :root {
+            --bg-dark: #090a0f;
+            --text-color: #ffffff;
+            --error-color: #ff3366;
+            --success-color: #00ff88;
+            /* Neutral colors for borders and accents instead of neon */
+            --border-color: #444; 
+            --accent-color: #888;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            /* =============================================================
+               BACKGROUND IMAGE CONFIGURATION 
+               To use a single image for the entire website background, 
+               uncomment the lines below and replace 'YOUR_IMAGE_URL_HERE' 
+               with your actual image URL or file path.
+               ============================================================= */
+            
+             background-image: url('https://wallpapercave.com/wp/wp4855739.jpg'); 
+             background-size: cover; 
+             background-position: center; 
+             background-repeat: no-repeat; 
+             background-attachment: fixed; 
+            
+            /* If using an image, you can optionally comment out this gradient: */
+            /* background: radial-gradient(circle at center, #1a1c29 0%, var(--bg-dark) 100%); */
+            
+            color: var(--text-color);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-start;
+            overflow-x: hidden;
+            padding: 40px 20px;
+        }
+
+        h1 {
+            text-align: center;
+            font-size: clamp(2rem, 5vw, 3.5rem);
+            margin-bottom: 40px;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            /* Text shadow removed */
+            color: var(--accent-color);
+            /* Pulse animation removed */
+        }
+
+        /* Wheel Container */
+        .spinner-wrapper {
+            position: relative;
+            width: clamp(280px, 80vw, 450px);
+            height: clamp(280px, 80vw, 450px);
+            border-radius: 50%;
+            /* Glow removed, neutral shadow added for depth */
+            box-shadow: 0 5px 15px rgba(0,0,0,0.5); 
+            border: 5px solid #fff;
+            margin-bottom: 40px;
+            background-color: #111;
+        }
+
+        /* The actual spinning wheel */
+        .wheel {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            position: relative;
+            overflow: hidden;
+            /* smooth deceleration */
+            transition: transform 5s cubic-bezier(0.17, 0.67, 0.12, 0.99);
+        }
+
+        /* Segment Labels */
+        .segment-label {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 50%;
+            transform-origin: 0 0;
+            text-align: right;
+            padding-right: 25px;
+            font-weight: 800;
+            font-size: clamp(10px, 2.5vw, 16px);
+            color: #fff;
+            /* Heavy text shadows removed */
+            text-shadow: 1px 1px 2px rgba(0, 0, 0, 0.8);
+            margin-top: -0.6em; /* vertically center based on font size */
+            z-index: 2;
+            pointer-events: none;
+            letter-spacing: 1px;
+        }
+
+        /* Center Spin Button */
+        .spin-btn {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: clamp(60px, 15vw, 90px);
+            height: clamp(60px, 15vw, 90px);
+            border-radius: 50%;
+            background: #222; /* Slightly lighter background */
+            border: 4px solid var(--accent-color); /* Changed from neon-pink */
+            color: #fff;
+            font-weight: bold;
+            font-size: clamp(14px, 3vw, 20px);
+            cursor: pointer;
+            z-index: 10;
+            /* Neon glows removed, subtle depth shadow added */
+            box-shadow: 0 2px 5px rgba(0,0,0,0.5);
+            text-transform: uppercase;
+            transition: all 0.3s ease;
+        }
+
+        .spin-btn:hover:not(:disabled) {
+            background: var(--accent-color); /* Button fills with accent color */
+            color: #000;
+            /* Neon hover glow removed */
+            transform: translate(-50%, -50%) scale(1.05);
+        }
+
+        .spin-btn:disabled {
+            cursor: not-allowed;
+            filter: grayscale(100%);
+            opacity: 0.7;
+            box-shadow: none;
+            border-color: #555;
+        }
+
+        /* Pointer */
+        .pointer {
+            position: absolute;
+            top: -20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 20px solid transparent;
+            border-right: 20px solid transparent;
+            border-top: 40px solid #fff;
+            z-index: 15;
+            /* Drop shadow removed */
+        }
+
+        /* Custom Modal */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(8px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.4s ease;
+        }
+
+        .modal-overlay.show {
+            opacity: 1;
+            pointer-events: all;
+        }
+
+        .modal-content {
+            background: #111; /* Solid background, slightly lighter than body */
+            padding: 40px;
+            border-radius: 20px;
+            text-align: center;
+            border: 2px solid var(--border-color); /* Neutral border */
+            /* Neon glow replaced with standard shadow */
+            box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+            transform: scale(0.8);
+            transition: transform 0.4s cubic-bezier(0.17, 0.67, 0.12, 0.99);
+            max-width: 90%;
+            width: 400px;
+        }
+
+        .modal-overlay.show .modal-content {
+            transform: scale(1);
+        }
+
+        .modal-content h2 {
+            font-size: 2.2rem;
+            color: #fff; /* Changed from neon color */
+            margin-bottom: 15px;
+            /* Text shadow removed */
+            text-transform: uppercase;
+        }
+
+        .modal-content p {
+            font-size: 1.5rem;
+            margin-bottom: 30px;
+            color: #e0e0e0;
+        }
+
+        .modal-claim-btn {
+            background: var(--accent-color); /* Solid accent color */
+            color: #000; /* Dark text on light background */
+            border: none;
+            padding: 15px 35px;
+            font-size: 1.2rem;
+            border-radius: 50px;
+            cursor: pointer;
+            font-weight: bold;
+            text-transform: uppercase;
+            /* Neon shadows removed, simple shadow added */
+            box-shadow: 0 2px 5px rgba(0,0,0,0.3);
+            transition: 0.3s;
+            width: 100%;
+        }
+
+        .modal-claim-btn:hover {
+            /* Neon glow removed, simple hover state added */
+            background: #aaa;
+            transform: translateY(-3px);
+        }
+
+        /* Hidden Utility & Animations */
+        .hidden {
+            display: none !important;
+        }
+
+        .fade-in {
+            animation: fadeInAnim 0.8s ease forwards;
+        }
+
+        @keyframes fadeInAnim {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* Form Container */
+        .form-container {
+            width: 100%;
+            max-width: 450px;
+            background: rgba(20, 20, 30, 0.8);
+            padding: 30px;
+            border-radius: 15px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            margin-top: 20px;
+            opacity: 0; /* for fade-in */
+        }
+
+        .form-container h3 {
+            text-align: center;
+            margin-bottom: 25px;
+            color: var(--accent-color); /* Changed from neon-blue */
+            font-size: 1.5rem;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .input-group {
+            margin-bottom: 20px;
+            position: relative;
+        }
+
+        .input-group label {
+            display: block;
+            margin-bottom: 8px;
+            font-size: 0.9rem;
+            color: #aaa;
+        }
+
+        .input-group input {
+            width: 100%;
+            padding: 12px 15px;
+            background: #0f111a;
+            border: 1px solid #333;
+            border-radius: 8px;
+            color: #fff;
+            font-size: 1rem;
+            outline: none;
+            transition: 0.3s;
+        }
+
+        .input-group input:focus {
+            border-color: var(--accent-color); /* Changed from neon-blue */
+            /* Focus glow removed */
+        }
+
+        .error-msg {
+            color: var(--error-color);
+            font-size: 0.85rem;
+            margin-top: 5px;
+            display: block;
+            min-height: 18px; /* reserves space so layout doesn't jump */
+        }
+
+        .submit-btn {
+            width: 100%;
+            background: transparent;
+            border: 2px solid var(--accent-color); /* Changed from neon-blue */
+            color: var(--accent-color); /* Changed from neon-blue */
+            padding: 14px;
+            font-size: 1.1rem;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: 0.3s;
+            margin-top: 10px;
+            text-transform: uppercase;
+        }
+
+        .submit-btn:hover {
+            background: var(--accent-color); /* Changed from neon-blue */
+            color: #000;
+            /* Hover glow removed */
+        }
+
+        /* Success Message */
+        .success-state {
+            text-align: center;
+            animation: fadeInAnim 0.5s ease;
+        }
+
+        .success-icon {
+            font-size: 4rem;
+            color: var(--success-color);
+            /* Success glow removed */
+            margin-bottom: 15px;
+        }
+        
+        .success-state h3 {
+            color: var(--success-color);
+            /* Success text glow removed */
+        }
+    </style>
+</head>
+<body>
+
+    <h1>Spin to Win!</h1>
+
+    <div class="spinner-wrapper">
+        <div class="pointer"></div>
+        <div class="wheel" id="wheel">
+            </div>
+        <button class="spin-btn" id="spin-btn">Spin</button>
+    </div>
+
+    <div class="form-container hidden" id="form-container">
+        <h3>Claim Your Prize</h3>
+        <form id="reward-form" novalidate>
+            <div class="input-group">
+                <label for="fullname">Full Name</label>
+                <input type="text" id="fullname" placeholder="John Doe">
+                <span class="error-msg" id="name-error"></span>
+            </div>
+
+            <div class="input-group">
+                <label for="phone">Phone Number</label>
+                <input type="tel" id="phone" placeholder="1234567890">
+                <span class="error-msg" id="phone-error"></span>
+            </div>
+
+            <div class="input-group">
+                <label for="email">Email Address</label>
+                <input type="email" id="email" placeholder="john@example.com">
+                <span class="error-msg" id="email-error"></span>
+            </div>
+
+            <button type="submit" class="submit-btn">Submit Details</button>
+        </form>
+    </div>
+
+    <div class="modal-overlay" id="modal-overlay">
+        <div class="modal-content">
+            <h2>Congratulations!</h2>
+            <p>You won: <br><strong id="modal-prize" style="font-size: 2rem;"></strong></p>
+            <button class="modal-claim-btn" id="modal-claim-btn">Register to Claim</button>
+        </div>
+    </div>
+
+    <script>
+        // --- Wheel Data & Initialization ---
+        const segments = [
+            "10% OFF", 
+            "$5 COUPON", 
+            "FREE SHIP", 
+            "MYSTERY BOX", 
+            "20% OFF", 
+            "$10 COUPON", 
+            "BOGO FREE", 
+            "50% OFF", 
+            "FREE GIFT", 
+            "JACKPOT!"
+        ];
+
+        // 10 Vibrant colors suitable for dark mode
+        const segmentColors = [
+            '#FF0055', '#FF7700', '#FFCC00', '#33CC33', '#00CCCC', 
+            '#0066FF', '#6600FF', '#CC00FF', '#FF00AA', '#FF4444'
+        ];
+
+        const wheel = document.getElementById('wheel');
+        const numSegments = segments.length;
+        const segmentAngle = 360 / numSegments;
+
+        // Build wheel background and labels
+        let gradientParts = [];
+        segments.forEach((label, i) => {
+            const startAngle = i * segmentAngle;
+            const endAngle = (i + 1) * segmentAngle;
+            gradientParts.push(`${segmentColors[i]} ${startAngle}deg ${endAngle}deg`);
+
+            const labelEl = document.createElement('div');
+            labelEl.className = 'segment-label';
+            labelEl.innerText = label;
+            
+            const rotation = (i * segmentAngle) + (segmentAngle / 2) - 90;
+            labelEl.style.transform = `rotate(${rotation}deg)`;
+            
+            wheel.appendChild(labelEl);
+        });
+
+        wheel.style.background = `conic-gradient(${gradientParts.join(', ')})`;
+
+        // --- Spin Logic ---
+        const spinBtn = document.getElementById('spin-btn');
+        let currentRotation = 0;
+        let isSpinning = false;
+
+        spinBtn.addEventListener('click', () => {
+            if (isSpinning) return;
+            isSpinning = true;
+            spinBtn.disabled = true;
+
+            const spins = Math.floor(Math.random() * 5) + 5; 
+            const randomDegrees = Math.random() * 360;
+            
+            currentRotation += (spins * 360) + randomDegrees;
+            wheel.style.transform = `rotate(${currentRotation}deg)`;
+
+            setTimeout(() => {
+                const normalizedDeg = (360 - (currentRotation % 360)) % 360;
+                const winningIndex = Math.floor(normalizedDeg / segmentAngle);
+                const prize = segments[winningIndex];
+
+                triggerModal(prize);
+                isSpinning = false; 
+            }, 5000); 
+        });
+
+        // --- Modal & Reveal Form Logic ---
+        const modalOverlay = document.getElementById('modal-overlay');
+        const modalPrize = document.getElementById('modal-prize');
+        const modalClaimBtn = document.getElementById('modal-claim-btn');
+        const formContainer = document.getElementById('form-container');
+
+        function triggerModal(prizeText) {
+            modalPrize.innerText = prizeText;
+            modalOverlay.classList.add('show');
+        }
+
+        // When the user clicks the "Register to Claim" button inside the modal
+        modalClaimBtn.addEventListener('click', () => {
+            // 1. Hide the modal
+            modalOverlay.classList.remove('show');
+            
+            // 2. Unhide and animate the form container
+            formContainer.classList.remove('hidden');
+            
+            setTimeout(() => {
+                formContainer.classList.add('fade-in');
+                // 3. Smoothly scroll down to the form so the user sees it
+                formContainer.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }, 50);
+        });
+
+        // --- Form Validation Logic ---
+        const rewardForm = document.getElementById('reward-form');
+        const nameInput = document.getElementById('fullname');
+        const phoneInput = document.getElementById('phone');
+        const emailInput = document.getElementById('email');
+
+        const nameError = document.getElementById('name-error');
+        const phoneError = document.getElementById('phone-error');
+        const emailError = document.getElementById('email-error');
+
+        rewardForm.addEventListener('submit', (e) => {
+            e.preventDefault();
+            
+            let isValid = true;
+
+            // Clear previous errors
+            nameError.innerText = '';
+            phoneError.innerText = '';
+            emailError.innerText = '';
+
+            // Validate Name (Not empty)
+            if (nameInput.value.trim() === '') {
+                nameError.innerText = 'Please enter your full name.';
+                isValid = false;
+            }
+
+            // Validate Phone (Minimum 10 digits, numbers only)
+            const phoneRegex = /^\d{10,}$/;
+            if (!phoneRegex.test(phoneInput.value.replace(/\s+/g, ''))) {
+                phoneError.innerText = 'Please enter a valid phone number (min 10 digits).';
+                isValid = false;
+            }
+
+            // Validate Email (Basic pattern)
+            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            if (!emailRegex.test(emailInput.value.trim())) {
+                emailError.innerText = 'Please enter a valid email address.';
+                isValid = false;
+            }
+
+            // Success State
+            if (isValid) {
+                formContainer.innerHTML = `
+                    <div class="success-state">
+                        <div class="success-icon">✓</div>
+                        <h3>Registration Successful!</h3>
+                        <p style="color: #ccc; margin-top: 15px; font-size: 1.1rem;">
+                            Your reward has been locked in. We've sent instructions to your email!
+                        </p>
+                    </div>
+                `;
+            }
+        });
+    </script>
+</body>
+</html>
